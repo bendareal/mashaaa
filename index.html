@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для тебя, Машенька</title>
+<meta name="claude:search" content="Eine animierte 3D-ASCII-Rose aus russischen Worten, die aus einer Knospe aufblüht und sich langsam dreht, mit der Widmung «для тебя Машенька». Antippen startet sie neu.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+</style></head><body>
+<canvas id="c" role="img" aria-label="Aufblühende Rose aus Text: для тебя Машенька"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),TAU=Math.PI*2;
+let W,H,fs,cw,ch,cols,rows,Z,L,E,start=performance.now();
+function size(){
+  const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+  fs=Math.max(5.5,Math.min(W/66,H/95));cw=fs*.62;ch=fs*.98;cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  Z=new Float32Array(cols*rows);L=new Float32Array(cols*rows);E=new Uint8Array(cols*rows);
+}
+addEventListener('resize',size);size();
+c.onclick=()=>start=performance.now();
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+const mix=(a,b,t)=>a+(b-a)*t;
+/* Farbverlauf: dunkelrot -> pink -> fast weiß */
+const stops=[[45,0,20],[125,8,52],[205,28,92],[255,85,145],[255,175,205],[255,245,248]];
+const pal=[];for(let i=0;i<48;i++){const p=i/47*5,k=Math.min(4,p|0),f=p-k;pal.push('rgb('+stops[k].map((v,j)=>mix(v,stops[k+1][j],f)|0)+')')}
+const petals=[];
+for(let i=0;i<22;i++){const f=i/21;petals.push({f,a:i*2.39996,len:.34+.74*Math.pow(f,.8),open:.1+1.25*Math.pow(f,1.5),wide:1.3-.5*f})}
+const G=['#0b2a14','#14522a','#1f7a3d','#38a55a','#7fd693'];
+const stars=Array.from({length:45},(_,i)=>({x:Math.random(),y:Math.random(),s:.02+Math.random()*.04,p:i}));
+const NU=42,NV=50,P=new Float32Array((NU+1)*(NV+1)*3);
+const text="для*тебя*для:тебя*";
+function draw(now){
+  const t=still?12:(now-start)/1000;
+  const grow=ease(t/5),bloom=ease((t-1)/7);
+  Z.fill(-1e9);L.fill(0);
+  const rot=t*.45,roll=Math.sin(t*.55)*.1,co=Math.cos(roll),so=Math.sin(roll),cr=Math.cos(rot),sr=Math.sin(rot);
+  const tilt=mix(.3,.72,bloom)+Math.sin(t*.7)*.18*bloom,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const scale=Math.min(W*.43,H*.25)*(.25+.75*grow),cx=W/2,cy=H*.34;
+  E.fill(0);
+  let id=0;
+  const put=(X,h,Zz)=>{const rx=X*cr-Zz*sr,rz=X*sr+Zz*cr,sy=h*ct-rz*st;return[rx*co-sy*so,rx*so+sy*co,h*st+rz*ct]};
+  const dot=(p,l,n)=>{const col=(cx+p[0]*scale)/cw|0,row=(cy-p[1]*scale)/ch|0,q=row*cols+col;if(col<0||row<0||col>=cols||row>=rows||p[2]<=Z[q])return;Z[q]=p[2];L[q]=l;E[q]=n};
+  /* Stiel */
+  for(let i=0;i<=200;i++){const u=i/200,bx=Math.sin(u*2.4)*.12;for(let j=-2;j<=2;j++)dot(put(bx+j*.018,-.2-u*1.6,0),.62-Math.abs(j)*.13+(i%23<2?.2:0),255)}
+  /* zwei Blätter und fünf Kelchblätter */
+  const leaf=(y0,az,len,wid,lift,n)=>{for(let i=0;i<=60;i++){const u=i/60,w=wid*Math.pow(Math.sin(Math.PI*u),.8)*(1-.08*(i%6<3));for(let j=-20;j<=20;j++){const v=j/20,d=.05+len*u,o=v*w;dot(put(Math.cos(az)*d-Math.sin(az)*o,y0+lift*Math.sin(u*2.4)+Math.abs(o)*.35,Math.sin(az)*d+Math.cos(az)*o),Math.abs(v)<.06?1:Math.abs(v)>.88?.8:.3+.3*u+.15*Math.cos((u*9-Math.abs(v)*4)*3),n)}}};
+  leaf(-1.05,.3-rot*0,.8,.27,.22,254);leaf(-1.4,3.5,.7,.23,.2,253);
+  for(let k=0;k<5;k++)leaf(-.27,k*TAU/5,.55,.09,mix(.45,-.22,bloom),248+k);
+  for(const p of petals){id++;
+    const phi=mix(.04+p.f*.22,p.open,bloom),half=mix(1.5,1.05,bloom*p.f)*p.wide;
+    for(let i=0;i<=NU;i++){
+      const u=i/NU,w=Math.pow(Math.sin(Math.PI*Math.min(1,u*.66+.08)),.6);
+      for(let j=0;j<=NV;j++){
+        const v=j/NV*2-1,uu=u*(1-.16*v*v*v*v-.03*(1-Math.cos(v*9))*u);
+        const bend=phi*(1.25-.55*uu)+bloom*p.f*.9*Math.pow(uu,5)+bloom*p.f*.35*Math.pow(Math.abs(v),3)*uu;
+        const rad=.04+.07*p.f+p.len*uu*Math.sin(bend),h=p.len*uu*Math.cos(bend)*.82-.22+(1-p.f)*.12;
+        const az=p.a+v*half*w;
+        const X=rad*Math.cos(az),Zz=rad*Math.sin(az),rx=X*cr-Zz*sr,rz=X*sr+Zz*cr,k=(i*(NV+1)+j)*3;
+        const sy=h*ct-rz*st;P[k]=rx*co-sy*so;P[k+1]=rx*so+sy*co;P[k+2]=h*st+rz*ct;
+      }
+    }
+    for(let i=0;i<NU;i++)for(let j=0;j<NV;j++){
+      const k=(i*(NV+1)+j)*3,a=k+(NV+1)*3,b=k+3;
+      const col=(cx+P[k]*scale)/cw|0,row=(cy-P[k+1]*scale)/ch|0,q=row*cols+col;
+      if(col<0||row<0||col>=cols||row>=rows||P[k+2]<=Z[q])continue;
+      const ax=P[a]-P[k],ay=P[a+1]-P[k+1],az=P[a+2]-P[k+2],bx=P[b]-P[k],by=P[b+1]-P[k+1],bz=P[b+2]-P[k+2];
+      const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,m=Math.hypot(nx,ny,nz)||1;
+      const diff=Math.abs(-nx*.45+ny*.65+nz*.6)/m,u=i/NU,v=j/NV*2-1;
+      const rim=u>.91||Math.abs(v)>.9,shadow=!rim&&(u>.82||Math.abs(v)>.78);
+      const vein=.82+.18*Math.cos(v*13+u*3)+.08*Math.sin(u*23+p.a*5),gloss=Math.pow(diff,12)*.55*u;
+      Z[q]=P[k+2];E[q]=id;
+      L[q]=Math.max(.04,Math.min(1,(.04+Math.pow(diff,2)*.66*(.2+.8*u*u))*vein*(shadow?.45:1)*(.85+.3*((p.a*7)%1))+(rim?.34:0)+gloss+Math.max(0,P[k+2])*.07));
+    }
+  }
+  x.fillStyle='#000';x.fillRect(0,0,W,H);
+  x.textAlign='left';x.textBaseline='top';x.font='bold '+fs+'px "Courier New",Menlo,monospace';
+  const sweep=(t*.35)%3-1;
+  for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){
+    const q=r*cols+col;if(Z[q]<-1e8)continue;
+    const shine=Math.max(0,1-Math.abs((col*cw-cx)/scale+(r*ch-cy)/scale*.5-sweep*2)*3)*.22;
+    let l=L[q]+shine*L[q]*2;const n=E[q];
+    for(const d of [1,-1,cols,-cols]){const m=q+d;if(E[m]&&E[m]!==n){if(Z[q]>Z[m]+.015)l=Math.max(l,n<200?.78:.7);else if(Z[q]<Z[m]-.015)l*=.3}}
+    l=Math.max(0,Math.min(1,l));
+    x.fillStyle=n<200?pal[l*47|0]:G[l*4.4|0];
+    x.fillText((L[q]<.22&&text[(col+r*5)%text.length]==='*'?':':text[(col+r*5)%text.length]),col*cw,r*ch);
+  }
+  for(const s of stars){
+    const y=((s.y+t*s.s)%1)*H,px=s.x*W+Math.sin(t+s.p)*14;
+    x.globalAlpha=bloom*(.3+.3*Math.sin(t*3+s.p));x.fillStyle='#ff8fb8';
+    x.fillText(s.p%4?'·':'♥',px,y);
+  }
+  const msg="для тебя Машенька",n=Math.max(0,Math.floor((t-.8)*11));
+  if(n){
+    x.globalAlpha=1;x.textAlign='center';x.fillStyle='#ffd3e2';x.shadowColor='#ff2d7a';x.shadowBlur=18;
+    x.font='italic '+Math.min(38,W/12)+'px Georgia,serif';
+    x.fillText(msg.slice(0,n)+(n>msg.length?' ♥':''),cx,H*.88);x.shadowBlur=0;
+  }
+  x.globalAlpha=1;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></body></html>
